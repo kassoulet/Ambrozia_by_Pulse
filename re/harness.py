@@ -10,7 +10,7 @@ import emucore as E
 from unicorn import *; from unicorn.x86_const import *
 import numpy as np
 HZ=float(os.environ.get('HZ',100))    # tick rate of the demo's counter [0x253a94]: MIDASsetTimerCallbacks(100000 mHz, displayRate=0,...) = 100 Hz (see README; the first notes assumed 60)
-RAW=os.environ.get('RAW'); RAWSTEP=int(os.environ.get('RAWSTEP',30))   # RAW=dir: also dump raw index frame + palette + RAM slice, and log script firings
+MENU=os.environ.get('MENU'); RAW=os.environ.get('RAW'); RAWSTEP=int(os.environ.get('RAWSTEP',30))   # RAW=dir: also dump raw index frame + palette + RAM slice, and log script firings
 mod=sys.argv[1]; NF=int(sys.argv[2]); OUT=sys.argv[3]; STEP=int(sys.argv[4]) if len(sys.argv)>4 else 30
 XM=json.load(open(E.HERE+'/xm_times/%s.json'%mod)); ROWS=XM['rows']; TIMES=[r[2] for r in ROWS]
 os.makedirs(OUT,exist_ok=True)
@@ -35,7 +35,7 @@ def shot(name):
     Image.fromarray(PAL[fb]).save(name)
 def frame():
     k=frames[0]; frames[0]+=1
-    if RAW:
+    if RAW and MENU is None:
         fb=bytes(E.mu.mem_read(E.LFB,640*480)); crcs.append(zlib.crc32(PAL.tobytes(),zlib.crc32(fb)))
         if k%RAWSTEP==0:
             np.savez_compressed('%s/f%05d.npz'%(RAW,k),idx=np.frombuffer(fb,np.uint8).reshape(480,640),pal=PAL)
@@ -49,7 +49,27 @@ if RAW:
     os.makedirs(RAW,exist_ok=True)
     E.mu.hook_add(UC_HOOK_CODE,lambda *a:print('FIRE rec',E.u32(0x21e74),'frame',frames[0],'init',hex(E.u32(E.u32(0x21e74)*16+0x1e5a8)),flush=True),begin=0x1014f1,end=0x1014f1)
 def intro_end(*a):   # the scripted main loop returned: the interactive track menu starts here
+    if MENU is not None: print('menu start, counter',E.u32(0x253a94),flush=True); return menu_start()
     print('intro end frame',frames[0],flush=True); frame(); E.mu.emu_stop()
+# ---- MENU mode (env MENU="U:sc,U:sc,..." = key script, U in 1/300 s since the menu started, sc = what port 0x60 reads: make code, 0x80|code = break; MENUT = ticks to run) ----
+# Time model (no timer ISR needed: MIDAS stop/load does not wait on it; the demo only needs [0x253a94]): U counts 1/300 s.  The 100 Hz tick = every 3 U ([0x253a94]++), a vertical retrace
+# (60 Hz) = every 5 U.  The idle poll loop (0x25a265) costs one tick per iteration; 0x25abb2 (wait for retrace) returns at the next multiple of 5.  A frame/sample s = the screen at U=3s.
+def menu_start():
+    ev=sorted((int(a),int(b,16)) for a,b in (x.split(':') for x in MENU.split(',') if x)); END=int(os.environ.get('MENUT',2000))*3; S=[0,0]   # [U, next event]
+    def record(s):
+        m13=E.u32(0x253a9c)==2     # state 2 = info screen, VGA mode 13h (320x200 at 0xa0000)
+        fb=bytes(E.mu.mem_read(0xa0000,64000)) if m13 else bytes(E.mu.mem_read(E.LFB,640*480)); crcs.append(zlib.crc32(PAL.tobytes(),zlib.crc32(fb)))
+        if s%RAWSTEP==0: np.savez_compressed('%s/f%05d.npz'%(RAW,s),idx=np.frombuffer(fb,np.uint8).reshape((200,320) if m13 else (480,640)),pal=PAL)
+    def advance(U1):
+        for s in range(-(-S[0]//3),-(-U1//3)): record(s)
+        E.wr32(0x253a94,E.u32(0x253a94)+U1//3-S[0]//3); S[0]=U1
+        while S[1]<len(ev) and ev[S[1]][0]<=U1: E.ports[0x60]=ev[S[1]][1]; S[1]+=1
+        if U1>=END: E.mu.emu_stop()
+    def vsync(*a): advance((S[0]//5+1)*5); sp=E.ireg('ESP'); E.w('ESP',sp+4); E.mu.reg_write(UC_X86_REG_EIP,E.u32(sp))
+    E.mu.hook_add(UC_HOOK_CODE,lambda *a:advance((S[0]//3+1)*3),begin=0x25a265,end=0x25a265)
+    E.mu.hook_add(UC_HOOK_CODE,vsync,begin=0x25abb2,end=0x25abb2)
+    E.mu.hook_add(UC_HOOK_CODE,lambda *a:print('menu returned: state',E.u32(0x253a9c),'track',E.u32(0x25a25f),'U',S[0],flush=True),begin=0x10180f,end=0x10180f)
+    E.mu.hook_add(UC_HOOK_CODE,lambda *a:print('EXIT requested (Esc/S): state',E.u32(0x253a9c),'U',S[0],flush=True) or E.mu.emu_stop(),begin=0x1018a4,end=0x1018a4)
 E.mu.hook_add(UC_HOOK_CODE,intro_end,begin=0x101808,end=0x101808)
 E.run(0x242330)
 if RAW: json.dump(crcs,open(RAW+'/crc.json','w'))

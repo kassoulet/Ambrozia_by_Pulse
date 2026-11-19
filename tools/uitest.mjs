@@ -27,5 +27,11 @@ await send('Input.dispatchKeyEvent',{type:'keyDown',key:'ArrowRight',code:'Arrow
 await send('Input.dispatchKeyEvent',{type:'keyUp',key:'ArrowRight',code:'ArrowRight',windowsVirtualKeyCode:39});await wait(400);
 ok(Math.abs(await cur()-35)<1,'Right with slider focused = +5 s: '+await cur());
 await click('pp');const q=await cur();await wait(2000);ok(await cur()>q+1,'play from seek');
+// track menu (after the intro): Down = next track (scroll animation), Enter loads it (seek bar restarts at 0), Space = info screen
+await seek(100);const lbl=()=>ev('document.getElementById("mt").textContent'),key=async k=>{for(const type of['keyDown','keyUp']){await wait(150);await send('Input.dispatchKeyEvent',{type,key:k,code:k,windowsVirtualKeyCode:{ArrowDown:40,Enter:13,' ':32,Escape:27}[k]});}};
+await ev('document.getElementById("seek").blur()');const m0=await hash();ok((await lbl()).startsWith('track 10/12'),'menu after intro: '+await lbl());
+await key('ArrowDown');await wait(1500);ok((await lbl()).startsWith('track 11/12')&&await hash()!==m0,'Down: '+await lbl());
+await key('Enter');await wait(1500);ok(await cur()<3,'Enter loads the track, position restarts: '+await cur());
+await key(' ');await wait(800);ok((await lbl()).startsWith('info'),'Space: '+await lbl());await key('Escape');await wait(800);ok(!(await lbl()).startsWith('info'),'Esc: back to menu');
 }catch(e){console.log('FAIL',e);bad++;}
 ch.kill();srv.close();process.exit(bad?1:0);

@@ -11,13 +11,15 @@ canvas{width:100%;height:100%;display:block}
 #stage:fullscreen canvas{width:min(100vw,100vh*4/3);height:min(100vh,100vw*3/4)}
 #go{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#000a;color:#fff;font-size:20px;cursor:pointer;text-align:center}
 #bar{display:flex;gap:8px;align-items:center;width:min(96vw,900px);margin:10px 0}
-button{background:#1d1d28;color:var(--fg);border:1px solid #444;border-radius:4px;padding:6px 12px;cursor:pointer}button:hover{border-color:var(--ac)}
+button{background:#1d1d28;color:var(--fg);border:1px solid #444;border-radius:4px;padding:6px 12px;cursor:pointer}#mc{display:flex;gap:8px;align-items:center;margin-top:8px}#mc[hidden]{display:none}
+button:hover{border-color:var(--ac)}
 input[type=range]{flex:1;accent-color:var(--ac)}#tm{font-variant-numeric:tabular-nums;min-width:96px;text-align:right}
 a{color:var(--ac)}p.k{max-width:900px;opacity:.75;text-align:center;margin:0 12px 16px}
 :root:fullscreen #bar{display:none}
 </style></head><body>
 <h1>AMBROZIA</h1><small>Pulse - 1997 - intro of the music disk, JavaScript port (640x480, 4:3)</small>
 <div id="stage"><canvas id="c" width="640" height="480"></canvas><div id="go">Loading...</div></div>
+<div id="mc" hidden><button id="mup" title="Up">&#9650; Prev</button><button id="mdn" title="Down">&#9660; Next</button><button id="men" title="Enter">Play track</button><button id="min" title="Space / Esc">Info</button> <span id="mt"></span></div>
 <div id="bar"><button id="pp" title="Space">Play</button><button id="b10" title="Left">-10s</button><input id="seek" type="range" min="0" max="4386" step="1" value="0"><button id="f10" title="Right">+10s</button><span id="tm">0:00 / 7:18</span><button id="fs" title="F">Fullscreen</button></div>
-<p class="k">The scripted intro covers the first 73 s (logo fade, puzzle reveal, flashes, cover); the original then shows an interactive track menu that is not ported, so the cover stays while the module (mystyles.xm) plays on.<br>Keys: Space = play/pause - Left/Right = -/+5 s (Shift = 10 s) - Home/End - F = fullscreen - M = mute</p>
+<p class="k">The scripted intro covers the first 73 s of mystyles.xm; then the original's interactive track menu starts (ported): Up/Down = previous/next track, Enter = play it, Space/F1/Backspace = info screen (Esc = back), 1 = blink. Or use the buttons above the bar.<br>Keys: Space = play/pause during the intro (in the menu: P) - Left/Right = -/+5 s (Shift = 10 s) - Home/End - F = fullscreen - M = mute</p>
 <script type="module" src="js/main.js"></script></body></html>

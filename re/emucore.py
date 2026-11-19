@@ -142,6 +142,7 @@ def intr(uc,no,_):
         if ah==0x2a: mu.reg_write(UC_X86_REG_ECX,1997); mu.reg_write(UC_X86_REG_EDX,(4<<8)|4); wax(0x2a00|5); return
         if ah==0x35: mu.reg_write(UC_X86_REG_EBX,vectors.get(('pm',al),0)); mu.reg_write(UC_X86_REG_ES,0x868); return
         if ah==0x25: vectors[('pm',al)]=ireg('EDX'); print('int21/25 vec',hex(al),hex(ireg('EDX'))); return
+        if ah==0x0c: keybytes.clear(); return        # flush keyboard buffer (+ no-op function): menu button handlers
         if ah==0x0b: wax(0xb00|(0xff if keybytes else 0)); return
         if ah==0x08 or ah==0x07 or ah==0x01: wax(ah<<8|(keybytes.pop(0) if keybytes else 0)); return
         if ah==0x44: mu.reg_write(UC_X86_REG_EDX,0x80); setcf(0); return
@@ -171,7 +172,10 @@ def intr(uc,no,_):
             a=0x3ff80000; st=[ireg('EDI'),ireg('ESI'),ireg('EBP'),0,ireg('EBX'),ireg('EDX'),ireg('ECX'),eax]
             mu.mem_write(a,struct.pack('<8I',*st))
             if vbe(0x10,a,st): w('EAX',struct.unpack('<8I',bytes(mu.mem_read(a,32)))[7]); return
-        if ah==0: print('SETMODE',hex(al)); return
+        if ah==0:
+            print('SETMODE',hex(al))
+            if al==0x13: mu.mem_write(0xa0000,bytes(64000))   # mode set clears video memory
+            return
         if ah==0x0e: sys.stdout.write(chr(al)); return
         if ah in(1,2,5,6,7,9,0x0a,0x0b,0x0c,0x10,0x11): return
         if ah==0x0f: wax(0x5003); return
