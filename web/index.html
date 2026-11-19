@@ -1,25 +1,84 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>AMBROZIA - JS port</title>
+<title>AMBROZIA - Pulse music disk, JS port</title>
 <style>
-:root{--bg:#0b0b10;--fg:#d8d8e0;--ac:#6fd0a0}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.4 system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;min-height:100vh}
-h1{font-size:18px;margin:14px 0 2px;letter-spacing:2px}small{opacity:.7}
-#stage{position:relative;width:min(96vw,calc((100vh - 170px)*4/3));aspect-ratio:4/3;background:#000;border:1px solid #333;margin-top:8px}
+:root{--bg:#0b0b10;--fg:#d8d8e0;--ac:#6fd0a0;--bd:#3a3a48;--pn:#15151d}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.4 system-ui,sans-serif;min-height:100vh;display:flex;flex-direction:column;align-items:center}
+header{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;justify-content:center;margin:10px 12px 0}
+h1{font-size:18px;margin:0;letter-spacing:3px}small{opacity:.7}
+#app{display:grid;grid-template-columns:min(100%,calc((100vh - 150px)*4/3)) 250px;gap:12px;margin:8px 12px;max-width:1240px;width:calc(100% - 24px);justify-content:center}
+#stage{position:relative;aspect-ratio:4/3;background:#000;border:1px solid var(--bd);width:100%;min-width:0}
+canvas{width:100%;height:100%;display:block;image-rendering:auto;touch-action:manipulation}
 #stage:fullscreen{width:100vw;height:100vh;aspect-ratio:auto;border:0;display:flex;align-items:center;justify-content:center}
-canvas{width:100%;height:100%;display:block}
 #stage:fullscreen canvas{width:min(100vw,100vh*4/3);height:min(100vh,100vw*3/4)}
-#go{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#000a;color:#fff;font-size:20px;cursor:pointer;text-align:center}
-#bar{display:flex;gap:8px;align-items:center;width:min(96vw,900px);margin:10px 0}
-button{background:#1d1d28;color:var(--fg);border:1px solid #444;border-radius:4px;padding:6px 12px;cursor:pointer}#mc{display:flex;gap:8px;align-items:center;margin-top:8px}#mc[hidden]{display:none}
-button:hover{border-color:var(--ac)}
-input[type=range]{flex:1;accent-color:var(--ac)}#tm{font-variant-numeric:tabular-nums;min-width:96px;text-align:right}
-a{color:var(--ac)}p.k{max-width:900px;opacity:.75;text-align:center;margin:0 12px 16px}
-:root:fullscreen #bar{display:none}
+.ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#000c;color:#fff;text-align:center;padding:12px;overflow:auto}
+.ov[hidden]{display:none}
+.ov h2{margin:0;font-size:20px;letter-spacing:2px}
+#hint{position:absolute;left:0;right:0;bottom:6px;text-align:center;font-size:13px;color:#fff;text-shadow:0 0 4px #000,0 0 4px #000;pointer-events:none}
+#hint[hidden]{display:none}
+button,.btn{background:#1d1d28;color:var(--fg);border:1px solid #444;border-radius:4px;padding:6px 12px;cursor:pointer;font:inherit}
+button:hover,button:focus-visible{border-color:var(--ac);outline:none}
+button.pri{border-color:var(--ac);background:#173226}
+#side{background:var(--pn);border:1px solid var(--bd);padding:8px;display:flex;flex-direction:column;gap:6px;min-width:0;max-height:calc((100vh - 150px)*1)}
+#side h3{margin:0 0 2px;font-size:13px;letter-spacing:1px;opacity:.8}
+#tl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;overflow:auto}
+#tl button{width:100%;display:flex;flex-direction:column;align-items:flex-start;padding:3px 6px;gap:1px;text-align:left}
+#tl button.on{border-color:var(--ac);background:#173226}
+#tl canvas{width:140px;height:35px;image-rendering:pixelated;background:#000}
+#tl span{font-size:11px;opacity:.7}
+#tl .bonus canvas{display:none}
+#bar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;width:calc(100% - 24px);max-width:1240px;margin:2px 12px 8px}
+#bar .grow{flex:1 1 220px;display:flex;gap:6px;align-items:center;min-width:200px}
+input[type=range]{accent-color:var(--ac);min-width:0}#seek{flex:1}#vol{width:80px}
+#tm{font-variant-numeric:tabular-nums;white-space:nowrap}
+label.c{display:flex;gap:4px;align-items:center;font-size:12px;opacity:.85}
+a{color:var(--ac)}
+#help table{border-collapse:collapse;text-align:left;font-size:13px}#help td,#help th{border-bottom:1px solid #444;padding:2px 10px}#help th{opacity:.7}
+#help p{margin:4px 0;max-width:640px;font-size:13px}
+kbd{border:1px solid #777;border-radius:3px;padding:0 4px;background:#222;font-size:12px}
+:root:fullscreen #bar,:root:fullscreen header{display:none}
+@media (max-width:820px){
+ #app{grid-template-columns:100%;width:calc(100% - 24px)}
+ #side{max-height:none}
+ #tl{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+ #bar button{padding:8px 10px}
+ #bar{position:sticky;bottom:0;background:var(--bg);padding:6px 0;margin:0 12px;z-index:5;border-top:1px solid var(--bd)}
+}
 </style></head><body>
-<h1>AMBROZIA</h1><small>Pulse - 1997 - intro of the music disk, JavaScript port (640x480, 4:3)</small>
-<div id="stage"><canvas id="c" width="640" height="480"></canvas><div id="go">Loading...</div></div>
-<div id="mc" hidden><button id="mup" title="Up">&#9650; Prev</button><button id="mdn" title="Down">&#9660; Next</button><button id="men" title="Enter">Play track</button><button id="min" title="Space / Esc">Info</button> <span id="mt"></span></div>
-<div id="bar"><button id="pp" title="Space">Play</button><button id="b10" title="Left">-10s</button><input id="seek" type="range" min="0" max="4386" step="1" value="0"><button id="f10" title="Right">+10s</button><span id="tm">0:00 / 7:18</span><button id="fs" title="F">Fullscreen</button></div>
-<p class="k">The scripted intro covers the first 73 s of mystyles.xm; then the original's interactive track menu starts (ported): Up/Down = previous/next track, Enter = play it, Space/F1/Backspace = info screen (Esc = back), 1 = blink. Or use the buttons above the bar.<br>Keys: Space = play/pause during the intro (in the menu: P) - Left/Right = -/+5 s (Shift = 10 s) - Home/End - F = fullscreen - M = mute</p>
+<header><h1>AMBROZIA</h1><small>Pulse - April 1997 - music disk (12 XM modules) - JavaScript port of the DOS program, 640x480 shown 4:3</small></header>
+<div id="app">
+ <div id="stage"><canvas id="c" width="640" height="480"></canvas><div id="hint" hidden></div>
+  <div id="go" class="ov"><h2>AMBROZIA</h2><div id="gomsg">Loading...</div>
+   <div id="gob" hidden><button id="goskip" class="pri">Enter the music disk (skip the 73 s intro)</button><button id="gointro">Start with the original intro</button>
+   <label class="c"><input type="checkbox" id="remember" checked> remember my choice</label><div><small>Sound starts with this click. Press <kbd>?</kbd> any time for the controls.</small></div></div></div>
+  <div id="help" class="ov" hidden><h2>Controls</h2>
+   <table><tr><th>Key</th><th>Original (DOS program)</th></tr>
+   <tr><td><kbd>Up</kbd> <kbd>Down</kbd></td><td>scroll the track list (previous / next name, animated)</td></tr>
+   <tr><td><kbd>Enter</kbd></td><td>load and play the selected track</td></tr>
+   <tr><td><kbd>Space</kbd> <kbd>F1</kbd> <kbd>Backspace</kbd></td><td>info screen (<kbd>Esc</kbd> = back)</td></tr>
+   <tr><td><kbd>1</kbd></td><td>blink animation of the eye (also every 12.3 s of idle)</td></tr>
+   <tr><td><kbd>Esc</kbd> <kbd>S</kbd></td><td>quit (credits text screen; any key / click comes back)</td></tr></table>
+   <table><tr><th>Key</th><th>Web player only</th></tr>
+   <tr><td><kbd>P</kbd></td><td>pause / play (during the intro also <kbd>Space</kbd>; <kbd>Enter</kbd>/<kbd>Esc</kbd> skip the intro)</td></tr>
+   <tr><td><kbd>&larr;</kbd> <kbd>&rarr;</kbd> <kbd>Home</kbd> <kbd>End</kbd></td><td>seek -/+ 5 s (<kbd>Shift</kbd> 10 s), start, end</td></tr>
+   <tr><td><kbd>PgUp</kbd> <kbd>PgDn</kbd></td><td>previous / next track, plays it</td></tr>
+   <tr><td><kbd>+</kbd> <kbd>-</kbd> <kbd>M</kbd></td><td>volume, mute</td></tr>
+   <tr><td><kbd>F</kbd></td><td>fullscreen</td></tr><tr><td><kbd>?</kbd> <kbd>H</kbd></td><td>this help</td></tr></table>
+   <p>Mouse / touch: on the picture the two arrows and the three names of the original list are clickable; the panel on the right lists every track; the bar has seek, volume, info and fullscreen. Deep links: <code>#track=1..12</code>, <code>#track=13</code> = the hidden "happy end" module, <code>#intro</code>.</p>
+   <p>The DOS original also takes <code>-R</code> / <code>-2</code> (scroll vblank), <code>-A</code> (no sound card autodetect), <code>-h</code> (usage), and two undocumented words, <code>ESA</code> and <code>fudGe</code>, which play the hidden module.</p>
+   <button id="helpx" class="pri">Close</button></div>
+ </div>
+ <aside id="side"><h3>TRACKS</h3><ol id="tl"></ol></aside>
+</div>
+<div id="bar">
+ <button id="prev" title="Previous track (PgUp)">&#9664;&#9664;</button><button id="pp" title="Play / pause (P)">Play</button><button id="next" title="Next track (PgDn)">&#9654;&#9654;</button>
+ <span class="grow"><button id="b5" title="Left">-5s</button><input id="seek" type="range" min="0" max="100" step="1" value="0" aria-label="Seek"><button id="f5" title="Right">+5s</button><span id="tm">0:00 / 0:00</span></span>
+ <button id="mute" title="Mute (M)">Vol</button><input id="vol" type="range" min="0" max="100" value="100" aria-label="Volume">
+ <button id="info" title="Info screen (Space / Esc)">Info</button><button id="skip" title="Skip intro (Enter)">Skip intro</button><button id="replay" title="Play the original intro again">Replay intro</button>
+ <label class="c" title="Not in the original: it never advances by itself"><input type="checkbox" id="auto"> auto-next</label>
+ <button id="fs" title="Fullscreen (F)">Fullscreen</button><button id="hp" title="Controls (?)">?</button>
+ <span id="mt" aria-live="polite"></span>
+</div>
+<p style="text-align:center;font-size:.85em"><a href="writeups/WRITEUP-effects.html">Write-ups</a> (<a href="writeups/WRITEUP-asm.html">asm</a>)</p>
 <script type="module" src="js/main.js"></script></body></html>

@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>AMBROZIA - asm snippets</title>
+  <style>
+    code{white-space: pre-wrap;}
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: min(4vw, 1.5em);}
+    div.column{flex: auto; overflow-x: auto;}
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+    .display.math{display: block; text-align: center; margin: 0.5rem auto;}
+  </style>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <style>
+  :root{--bg:#fff;--fg:#1d1d22;--mut:#666;--ac:#c4155a;--code:#f3f3f6;--bd:#d8d8e0}
+  @media (prefers-color-scheme:dark){:root{--bg:#0b0b10;--fg:#d8d8e0;--mut:#9a9aa8;--ac:#ff6a9a;--code:#17171f;--bd:#33333f}}
+  *{box-sizing:border-box}
+  body{margin:0 auto;max-width:62rem;padding:0 16px;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,sans-serif}
+  #wunav{display:flex;gap:16px;flex-wrap:wrap;padding-top:12px;padding-bottom:8px;border-bottom:1px solid var(--bd);font-size:14px}
+  a{color:var(--ac)}
+  h1,h2,h3,h4{line-height:1.25;margin-top:1.8em}
+  img{max-width:100%;height:auto;image-rendering:auto}
+  pre{background:var(--code);border:1px solid var(--bd);border-radius:4px;padding:10px 12px;overflow-x:auto;font-size:13px;line-height:1.4}
+  code{background:var(--code);padding:1px 4px;border-radius:3px;font-size:.92em;overflow-wrap:anywhere}
+  pre code{background:none;padding:0;overflow-wrap:normal}
+  table{border-collapse:collapse;display:block;overflow-x:auto;max-width:100%}
+  td,th{border:1px solid var(--bd);padding:4px 8px}
+  blockquote{border-left:3px solid var(--bd);margin-left:0;padding-left:14px;color:var(--mut)}
+  #TOC{font-size:14px}#TOC ul{padding-left:1.2em}
+  #TOC>ul{padding-left:0;list-style:none}
+  details#toc-box{margin:12px 0}
+  </style>
+</head>
+<body>
+<nav id="wunav"><a href="../index.html">&larr; the demo</a> <a href="WRITEUP-asm.html">asm</a> <a href="WRITEUP-effects.html">effects</a> <a href="https://github.com/kassoulet/Ambrozia_by_Pulse">README on GitHub</a></nav>
+<nav id="TOC" role="doc-toc">
+<ul>
+<li><a href="#ambrozia---asm-snippets"
+id="toc-ambrozia---asm-snippets">AMBROZIA - asm snippets</a>
+<ul>
+<li><a href="#1-info-screen-displacement-effect-0x25a9b0"
+id="toc-1-info-screen-displacement-effect-0x25a9b0">1. Info-screen
+displacement effect (0x25a9b0)</a></li>
+<li><a href="#2-palette-fade-0x25a017--delta-0x259fd2"
+id="toc-2-palette-fade-0x25a017--delta-0x259fd2">2. Palette fade
+(0x25a017 + delta 0x259fd2)</a></li>
+<li><a href="#3-puzzle-piece-reveal-0x258f58"
+id="toc-3-puzzle-piece-reveal-0x258f58">3. Puzzle-piece reveal
+(0x258f58)</a></li>
+<li><a href="#4-menu-poll-loop-with-retrace-wait-0x25a263--0x25abb2"
+id="toc-4-menu-poll-loop-with-retrace-wait-0x25a263--0x25abb2">4. Menu
+poll loop with retrace wait (0x25a263 / 0x25abb2)</a></li>
+<li><a href="#5-arithmetic-coder-unpacker-0x2544b7"
+id="toc-5-arithmetic-coder-unpacker-0x2544b7">5. Arithmetic-coder
+unpacker (0x2544b7)</a></li>
+</ul></li>
+</ul>
+</nav>
+<h1 id="ambrozia---asm-snippets">AMBROZIA - asm snippets</h1>
+<p>From the unpacked <code>AMBROZIA.EXE</code> (Watcom 32-bit, PMODE/W;
+<code>re/mem_clean.bin</code>, addresses are real). Disassembled with
+ndisasm.</p>
+<h2 id="1-info-screen-displacement-effect-0x25a9b0">1. Info-screen
+displacement effect (0x25a9b0)</h2>
+<pre><code>25a9f0 cmp byte [esi+0x21cf10],0     ; mask: nonzero = fixed pixel
+25a9f7 jnz  25aa23
+25a9f9 mov  bx,[esi*2+0x1fdb10]      ; bl,bh = base (u,v) in the 256x256 texture
+25aa01 mov  al,bh
+25aa03 add  bh,[eax+ecx+0x25b0db]    ; v += sine[v + phase]
+25aa0a mov  al,bl
+25aa0c add  bl,[eax+ecx+0x25b0db]    ; u += sine[u + phase]
+25aa13 mov  al,[ebx+0x1edb10]        ; texel
+25aa19 mov  [edi+esi],al             ; 320x200 destination</code></pre>
+<p>Per pixel: one precomputed (u,v) word, two sine lookups indexed by
+the coordinate plus the animation phase
+<code>c=(counter&gt;&gt;1)&amp;255</code>, one texture fetch. No
+multiplications, 64000 pixels per frame. The other three variants
+(0x25aa33, 0x25aab5, 0x25ab31) only change which tables are added to
+which coordinate (0x22c910/0x22cb10 tables, a +0x40 quarter-wave
+offset). The mask test keeps the logo untouched at the cost of one
+compare per pixel. (ndisasm shows <code>shr eax,0</code>; the real byte
+is <code>d1 e8</code> = shift by 1.)</p>
+<h2 id="2-palette-fade-0x25a017--delta-0x259fd2">2. Palette fade
+(0x25a017 + delta 0x259fd2)</h2>
+<p>Delta per channel = (target-base)*256/64 as a 16-bit idiv, kept as
+hi/lo bytes; each step does a 16-bit imul by
+<code>min(counter,64)</code> then <code>&gt;&gt;8</code> and an 8-bit
+add to the base. Reproducing the 16-bit wraparound is what makes the
+intro bit-exact.</p>
+<h2 id="3-puzzle-piece-reveal-0x258f58">3. Puzzle-piece reveal
+(0x258f58)</h2>
+<p>A mask holds the piece id per pixel; a rect table (0x258fd7, 9
+{x,y,w,h}) bounds each piece, and per call piece
+<code>rc&gt;&gt;4</code> is copied from the finished picture where
+<code>mask == k</code>. Seeking is trivial because the state replays
+from the script table.</p>
+<h2 id="4-menu-poll-loop-with-retrace-wait-0x25a263--0x25abb2">4. Menu
+poll loop with retrace wait (0x25a263 / 0x25abb2)</h2>
+<p><code>in al,60h</code>, compare against
+Up/Down/Enter/Space/F1/Backspace/1/Esc/S, idle counter &gt;= 0x4d2
+triggers the blink. Scroll steps wait for the next vertical retrace
+(<code>0x3da</code> bit 3) through 35 steps - the animation speed is the
+monitor refresh, 60 Hz assumed. The port turns this blocking code into a
+generator (<code>yield 'p'</code> poll tick, <code>yield 'v'</code>
+retrace wait) so the same control flow runs on the browser clock.</p>
+<h2 id="5-arithmetic-coder-unpacker-0x2544b7">5. Arithmetic-coder
+unpacker (0x2544b7)</h2>
+<p>Decodes the pictures and masks into 640x480 index buffers at
+start-up. Not ported: its output is stored as gzipped assets.</p>
+</body>
+</html>

@@ -55,6 +55,18 @@ Init/step routines (all draw straight into the LFB `[0x253a90]`; state is cumula
 - Esc in the info screen: the menu poll right after the exit still reads 0x01 (key held) -> state 1 (quit) in the original; test scripts release Esc 1 U after a retrace boundary.
 - Data is static in the unpacked image (verified by comparing emulator RAM after a run): `tools/extract_menu.py`.
 
+## Session 4: full audit of the post-intro behaviour + web app
+- **No mouse.** No INT 33h anywhere; only port 0x60 polling (INT 9 is not hooked).
+- **Esc / S exit prints nothing** (harness `EXITCAP=file` hooks printf 0x23c710 in state 1/3: "exit path printed 0 strings", stops at 0x2425f9 with mode 3 set). `emucore.py` now answers DPMI 0801 (used by the exit path).
+- **Hidden path** at 0x101254, taken when argv contains `ESA` or `fudGe` (strcmp, case-sensitive): plays the 13th module (`happy-end.xm`) over the 320x200 card at 0x27b37b, waits for a key, writes a temp file `c:\ÿ.ÿ`, prints the credits (strings 0x1d25c..0x1d5d0). Not emulated (no argv in the harness); ported from RAM.
+- **Switches** (arg parser): `-R` / `-2` set [0x2543a0] (scroll waits for retrace; default already 1), `-A` = no sound-card autodetect, `-h` = usage text, anything else ignored.
+- **Track end**: MIDAS is started with loop=0; the menu loop never checks play status, so nothing happens when a module ends (no auto-advance, no loop). The web adds optional auto-next (off).
+- **Dead code**: eye routines 0x25a76b/0x25a7b4/0x25a7fd (helpers 0x25a8ce/0x25a90b) are gated by [0x253a98], never written.
+- **Esc quirk**: Esc leaving the info screen is still read as held by the next menu poll and quits; web `tapEsc()` releases 1 U after the next retrace boundary, and the web hold for Esc in the menu is 6 U.
+- Web: `menu.js` constructor takes `onEnter`, `onQuit`; `run()` stops on quit; `select(i)` = web-only jump. Golden regression after the edits: 0 diffs on b.keys (1700 ticks) and c.keys (3600 ticks).
+- Layout of the web app: `main.js` modes `intro | app | exit | happy`; hotspots arrows x 461..497 (y 359..407 up, 407..455 down), names x>=498, y 372..477 (35 px per row).
+
 ## Next
 1. Check the 100 Hz / 60 Hz / music-latency assumptions against a DOSBox-X run if one ever matters.
-2. Menu: Esc/S quit and the dead periodic routines are not ported.
+2. Emulate the ESA path in the harness (argv stub) to verify the card, credits and temp file bit-exactly; use the real VGA ROM font for the text screens.
+3. Optional: the 35-step scroll for list clicks.

@@ -114,7 +114,7 @@ def dpmi(uc):
         a=ireg('EDI'); mu.mem_write(a,struct.pack('<12I',0x4000000,0x4000,0x4000,0x4000,0x8000,0x4000,0x4000,0x8000,0x1000,0,0,0)); return True
     if ax==0x0501:
         n=(bx<<16)|cx; a=aalloc(n); w('EBX',a>>16); w('ECX',a&0xffff); w('ESI',0); w('EDI',a&0xffff|1); return True
-    if ax==0x0502: return True
+    if ax in(0x0502,0x0801): return True   # free memory block / free physical mapping (exit path)
     if ax==0x0800:
         sz=((ireg('ESI')&0xffff)<<16)|(ireg('EDI')&0xffff); print('PHYMAP',hex((bx<<16)|cx),hex(sz)); w('EBX',LFB>>16); w('ECX',LFB&0xffff); return True
     if ax==0x0300:

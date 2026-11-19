@@ -2,23 +2,31 @@
 
 ## Run
 ```
-cd web && python3 -m http.server 8000      # http://localhost:8000/  (click / Space to start; sound needs a user gesture)
-node tools/uitest.mjs                      # play / pause / seek smoke test (headless google-chrome, CDP)
+cd web && python3 -m http.server 8000      # http://localhost:8000/  (no build; sound starts with the first click)
+node tools/uitest.mjs                      # ~30 checks, headless google-chrome (CDP): splash, intro play/pause/seek, menu, deep links, exit, mobile
 ```
-Player: 640x480 canvas shown at **4:3** (the original runs VESA mode 0x4101 = 640x480x256, square pixels, so 4:3 is the native shape), music = the real `mystyles.xm` through libopenmpt
-(chiptune3, `web/vendor`, copied from `../b-hyper/web/vendor`), play/pause, seek bar that works anywhere, fullscreen. Keys: Space (intro: play/pause; menu: info screen, pause = P), Left/Right (5 s, Shift 10 s), Home/End, F, M; in the menu Up/Down/Enter/1/Esc or the on-screen buttons.
-The picture is a pure function of the music position: frame tick `k = floor(t*100)`, the state is replayed from tick 0 (about 7300 cheap iterations), so seeking is just `setPos` + re-render.
+The page opens directly in the app. A splash offers **"Enter the music disk (skip the 73 s intro)"** or **"Start with the original intro"** (choice remembered in localStorage `amb.start`; "Skip intro" / "Replay intro" stay in the bar). Display is 640x480 shown at **4:3** (VESA 0x4101, square pixels); the 320x200 info screen and the DOS text screens are stretched to the same 4:3. Music = the real XM files through libopenmpt (chiptune3, `web/vendor`, from `../b-hyper/web/vendor`). Pause and seek work everywhere (intro = whole 73 s timeline, a module = that module; seeking back into the intro replays it). Responsive: below 820 px the track panel goes under the picture and the bar is sticky.
+Deep links: `#track=1..12`, `#track=13` = hidden "happy end" module, `#intro`. The hash follows the selected track.
 
-## What is covered
-The **scripted intro, 0 - 73.3 s** of `mystyles.xm` (logo fade-in, puzzle-piece reveal, flashes, lyric outlines, "MY STYLES" cover) **and the interactive menu that follows** (`web/js/menu.js`): Up/Down scroll the 140x105 track-name window (35 steps, one retrace each, arrow buttons pressed/released), Enter loads and plays the selected module (art of the track from the atlas), `1` or 12.34 s idle = blink animation, Space/F1/Backspace = info screen (VGA mode 13h, four palette/displacement effects chosen by the frame counter, Esc = back).
-All 12 modules are wired (`web/assets/music`, order of the original's table 0x1e570); Enter restarts the player on the new module. The 11 other modules have no script of their own (see `re/NOTES.md`).
-Esc / `S` in the menu quit to DOS in the original: ignored in the port. Seek bar: intro = whole timeline (seeking back into the intro resets the menu); after Enter it seeks the current module only.
+## Controls
+| Key | Original DOS program | Web |
+|---|---|---|
+| Up / Down | previous / next name, animated 35-step scroll | same |
+| Enter | load + play the selected track | same (held Enter deduped to 1/s) |
+| Space, F1, Backspace | info screen (mode 13h effects) | same; Esc = back (not quit) |
+| 1 | blink animation of the eye (also every 12.34 s idle) | same |
+| Esc, S | quit to DOS (nothing printed) | blank DOS text screen, any key / click = start again |
+| P | - | pause / play (intro: Space too; Enter/Esc skip the intro) |
+| Left / Right, Home / End | - | seek -/+ 5 s (Shift 10 s), start / end |
+| PgUp / PgDn | - | previous / next track |
+| + - M, F, ? / H | - | volume, mute, fullscreen, help overlay |
+Mouse / touch: the two arrows and the three names on the picture, the TRACKS panel (12 entries with thumbnails), prev / play / next, seek bar, volume, Info, fullscreen. The original has no mouse code at all. After a module ends nothing happens (the original loops nothing and never advances; `auto-next` is an unchecked web-only option).
 
 ## Layout
 * `AMBROZIA.EXE *.XM ...` originals, untouched.
 * `re/` reverse engineering: `unpack_clean.py`/`unpack_pmodew.py` (PMODE/W loader under Unicorn), `emucore.py` (DOS/DPMI/VBE/VGA stubs), `harness.py` (boots the original to its main loop with a virtual clock, writes golden frames: `RAW=dir`), `xmtime.py` + `xm_times/` (XM order/row -> seconds), `NOTES.md` (long-form log, effect routines, addresses), `golden/` (contact sheet).
-* `tools/extract_assets.py` cuts the decoded pictures/masks/palettes out of emulator RAM into `web/assets`; `tools/extract_menu.py` the menu/info data (`menu.bin.gz`, `itab.bin.gz`, art table in `amb.json`); `tools/dump.mjs` renders the intro headless, `tools/dump_menu.mjs` the menu; `tools/cmp.py` diffs it against the harness frames; `tools/uitest.mjs` UI test (from b-hyper).
-* `web/` the player: `js/demo.js` (the intro, ~100 lines), `js/menu.js` (menu + info screen), `js/main.js`, `assets/` (`*.bin.gz` raw 640x480 index pictures / masks, `amb.json` palettes + tables, `xm_times.json`, `music/mystyles.xm`), `vendor/`.
+* `tools/extract_assets.py` cuts the decoded pictures/masks/palettes out of emulator RAM into `web/assets`; `tools/extract_menu.py` the menu/info data (`menu.bin.gz`, `itab.bin.gz`, art table in `amb.json`); `tools/dump.mjs` renders the intro headless, `tools/dump_menu.mjs` the menu; `tools/cmp.py` diffs it against the harness frames; `tools/extract_extra.py` (credits, font, titles, happy card/module), `tools/figures.mjs` + `tools/figures.py` (render `figures/*.png` for the write-ups), `tools/uitest.mjs` UI test (from b-hyper).
+* `web/` the player: `js/demo.js` (the intro, ~100 lines), `js/menu.js` (menu + info screen + quit states, `select(i)` for the web list), `js/main.js` (modes intro/app/exit/happy, UI, audio), `assets/` (`*.bin.gz` raw 640x480 index pictures / masks, `amb.json` palettes + tables, `xm_times.json`, `music/mystyles.xm`), `vendor/`.
 
 ## Check against the original (bit-exact test)
 ```
@@ -40,7 +48,15 @@ cd .. && node tools/dump_menu.mjs /tmp/mm "300:50,330:d0,6000:39,6032:b9,6600:01
 * **Music position.** The original reads `MIDASgetPlayStatus` (order,row of what the sound card is playing, ahead of the audible output by the card's buffer); the harness replaces it with the XM order/row -> seconds table (`xmtime.py`, tempo/speed/jump model), so the port assumes row start = the time libopenmpt plays it. With a real card the visuals would be offset by an unknown buffer latency (tens of ms); not reproducible here ("No Sound" forced in the harness).
 * Display: the CRT/DAC is shown as plain 6-bit -> 8-bit `(v<<2)|(v>>4)` RGB; no scanlines.
 **Menu / info screen: bit-exact against the Unicorn emulation** for three key scripts (idle blink at tick 1013, Down x3 with wrap, Up with wrap 0 -> 12 -> 11, Enter on several tracks incl. track 0's different art branch, key `1`, held Down repeating, Space -> info -> Esc; and a 3600-tick info run covering all 4 effects and the counter wrap): every tick's 640x480 / 320x200 index buffer + palette crc32 identical (7900 ticks), full pixel + palette diffs of 287 sampled frames: 0.
-Assumptions of that model: time is 1/300 s units, tick = 100 Hz, retrace = **60 Hz** (VESA 640x480 refresh is a guess), one idle poll of port 0x60 per tick (the real poll rate is CPU speed; only matters for the exact tick of idle events, which fire at counter 1234 either way), MIDAS stop/load/play take 0 time, key press/release times are whatever the script says (a real keyboard + OS gives a different phase; held Enter reloads every poll in the original, the web dedupes to 1/s). Not reproduced: periodic routines 0x25a76b/0x25a7b4 (dead: they depend on `[0x253a98]`, which nothing in the program writes), Esc/S quit, `-R`/`-2` switches ([0x2543a0] = 1 default = a retrace per scroll step), mouse. The web `Menu` has no timer ISR; the harness needs none either (see NOTES).
+Assumptions of that model: time is 1/300 s units, tick = 100 Hz, retrace = **60 Hz** (VESA 640x480 refresh is a guess), one idle poll of port 0x60 per tick (the real poll rate is CPU speed; only matters for the exact tick of idle events, which fire at counter 1234 either way), MIDAS stop/load/play take 0 time, key press/release times are whatever the script says (a real keyboard + OS gives a different phase; held Enter reloads every poll in the original, the web dedupes to 1/s). Not reproduced: periodic routines 0x25a76b/0x25a7b4/0x25a7fd (dead: they depend on `[0x253a98]`, which nothing writes), `-R`/`-2` switches ([0x2543a0] = 1 default = a retrace per scroll step).
+**Session 4 additions, verified differently**: Esc/S exit prints nothing - confirmed in the harness (`EXITCAP=file`, original returns with mode 3 and zero printf calls). The hidden path (ESA), credits text, `happy-end.xm`, and the happy card are extracted from emulator RAM / the EXE (`tools/extract_extra.py`), **not** run through the harness (it has no argv). The text screens use a stand-in VGA font (FullCyrSlav-VGA16, 8 px wide instead of the BIOS ROM's 9) stretched to 4:3. List clicks / prev / next select instantly (no 35-step scroll) and use the same load path as Enter. Web-only: prev/next, seek, volume, auto-next, restart after quit. The web `Menu` has no timer ISR; the harness needs none either (see NOTES).
 
 ## Pitfalls found while emulating
 See `re/NOTES.md` (LDT placement, Watcom sbrk / INT 21h 4Ah, MIDAS config menu keys).
+
+## Write-ups
+`WRITEUP-effects.md` (screens and effects, with `figures/`), `WRITEUP-asm.md` (best routines).
+
+## Write-ups on the site
+
+`../tools/mkwriteups.sh . web` regenerates `web/writeups/` from `WRITEUP-*.md`.

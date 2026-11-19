@@ -69,8 +69,21 @@ def menu_start():
     E.mu.hook_add(UC_HOOK_CODE,lambda *a:advance((S[0]//3+1)*3),begin=0x25a265,end=0x25a265)
     E.mu.hook_add(UC_HOOK_CODE,vsync,begin=0x25abb2,end=0x25abb2)
     E.mu.hook_add(UC_HOOK_CODE,lambda *a:print('menu returned: state',E.u32(0x253a9c),'track',E.u32(0x25a25f),'U',S[0],flush=True),begin=0x10180f,end=0x10180f)
-    E.mu.hook_add(UC_HOOK_CODE,lambda *a:print('EXIT requested (Esc/S): state',E.u32(0x253a9c),'U',S[0],flush=True) or E.mu.emu_stop(),begin=0x1018a4,end=0x1018a4)
+    # Esc/S: main falls through to 0x1018a4 (stop module, text mode 3, printf credits, exit).  EXITCAP=file: let it run and write the printf strings (what the user sees in text mode) there
+    EXC=os.environ.get('EXITCAP'); cap=[]
+    def exit_req(*a):
+        print('EXIT requested (Esc/S): state',E.u32(0x253a9c),'U',S[0],flush=True)
+        if not EXC: E.mu.emu_stop()
+    def printf(*a):
+        if E.u32(0x253a9c) in (1,3) and EXC:
+            p=E.u32(E.ireg('ESP')+4); b=bytes(E.mu.mem_read(p,256)); cap.append(b[:b.index(0)]); globals()['CAPLOG']=cap
+    def final(*a):   # 0x101437: end of the hidden-module path (0x101254) = the only place that prints the credits
+        if EXC: E.mu.emu_stop()
+    E.mu.hook_add(UC_HOOK_CODE,exit_req,begin=0x1018a4,end=0x1018a4)
+    E.mu.hook_add(UC_HOOK_CODE,printf,begin=0x23c710,end=0x23c710)
+    E.mu.hook_add(UC_HOOK_CODE,final,begin=0x101437,end=0x101437)
 E.mu.hook_add(UC_HOOK_CODE,intro_end,begin=0x101808,end=0x101808)
 E.run(0x242330)
+if MENU is not None and os.environ.get('EXITCAP'): open(os.environ['EXITCAP'],'wb').write(b''.join(globals().get('CAPLOG',[]))); print('exit path printed %d strings'%len(globals().get('CAPLOG',[])))
 if RAW: json.dump(crcs,open(RAW+'/crc.json','w'))
 print('stopped',hex(E.ireg('EIP')),E.tr[-4:])

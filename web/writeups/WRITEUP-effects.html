@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>AMBROZIA - effects and screens</title>
+  <style>
+    code{white-space: pre-wrap;}
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: min(4vw, 1.5em);}
+    div.column{flex: auto; overflow-x: auto;}
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+    .display.math{display: block; text-align: center; margin: 0.5rem auto;}
+  </style>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <style>
+  :root{--bg:#fff;--fg:#1d1d22;--mut:#666;--ac:#c4155a;--code:#f3f3f6;--bd:#d8d8e0}
+  @media (prefers-color-scheme:dark){:root{--bg:#0b0b10;--fg:#d8d8e0;--mut:#9a9aa8;--ac:#ff6a9a;--code:#17171f;--bd:#33333f}}
+  *{box-sizing:border-box}
+  body{margin:0 auto;max-width:62rem;padding:0 16px;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,sans-serif}
+  #wunav{display:flex;gap:16px;flex-wrap:wrap;padding-top:12px;padding-bottom:8px;border-bottom:1px solid var(--bd);font-size:14px}
+  a{color:var(--ac)}
+  h1,h2,h3,h4{line-height:1.25;margin-top:1.8em}
+  img{max-width:100%;height:auto;image-rendering:auto}
+  pre{background:var(--code);border:1px solid var(--bd);border-radius:4px;padding:10px 12px;overflow-x:auto;font-size:13px;line-height:1.4}
+  code{background:var(--code);padding:1px 4px;border-radius:3px;font-size:.92em;overflow-wrap:anywhere}
+  pre code{background:none;padding:0;overflow-wrap:normal}
+  table{border-collapse:collapse;display:block;overflow-x:auto;max-width:100%}
+  td,th{border:1px solid var(--bd);padding:4px 8px}
+  blockquote{border-left:3px solid var(--bd);margin-left:0;padding-left:14px;color:var(--mut)}
+  #TOC{font-size:14px}#TOC ul{padding-left:1.2em}
+  #TOC>ul{padding-left:0;list-style:none}
+  details#toc-box{margin:12px 0}
+  </style>
+</head>
+<body>
+<nav id="wunav"><a href="../index.html">&larr; the demo</a> <a href="WRITEUP-asm.html">asm</a> <a href="WRITEUP-effects.html">effects</a> <a href="https://github.com/kassoulet/Ambrozia_by_Pulse">README on GitHub</a></nav>
+<nav id="TOC" role="doc-toc">
+<ul>
+<li><a href="#ambrozia---effects-and-screens"
+id="toc-ambrozia---effects-and-screens">AMBROZIA - effects and
+screens</a>
+<ul>
+<li><a href="#1-the-scripted-intro-0---733-s-mystylesxm"
+id="toc-1-the-scripted-intro-0---733-s-mystylesxm">1. The scripted intro
+(0 - 73.3 s, <code>mystyles.xm</code>)</a></li>
+<li><a href="#2-the-track-menu" id="toc-2-the-track-menu">2. The track
+menu</a></li>
+<li><a href="#3-the-info-screen-space--f1--backspace"
+id="toc-3-the-info-screen-space--f1--backspace">3. The info screen
+(Space / F1 / Backspace)</a></li>
+<li><a href="#4-the-hidden-happy-end-and-the-exit"
+id="toc-4-the-hidden-happy-end-and-the-exit">4. The hidden happy end and
+the exit</a></li>
+</ul></li>
+</ul>
+</nav>
+<h1 id="ambrozia---effects-and-screens">AMBROZIA - effects and
+screens</h1>
+<p>Ambrozia (Pulse, 1997) is a 12-module XM music disk. Everything
+except the first 73 s is driven by a keyboard poll, so the port is a
+live state machine (<code>web/js/menu.js</code>) while the intro is a
+pure function of the music position (<code>web/js/demo.js</code>).</p>
+<h2 id="1-the-scripted-intro-0---733-s-mystylesxm">1. The scripted intro
+(0 - 73.3 s, <code>mystyles.xm</code>)</h2>
+<p>A 57-record script {init, step, order, row} is run against the module
+position. Effects: a palette <strong>fade</strong> (per-channel 16-bit
+fixed-point delta, 64 ticks at 100 Hz), a <strong>puzzle-piece
+reveal</strong> (a mask picture holds a piece number per pixel, piece k
+is copied from the full picture once per call), a white flash,
+<strong>lyric outlines</strong> (edge pixel 255, four pixels right/below
+cleared) and the cover. Contact sheet:
+<code>re/golden/mystyles_intro_sheet.png</code>.</p>
+<h2 id="2-the-track-menu">2. The track menu</h2>
+<p><img src="figures/tracks_sheet.png" alt="tracks" /></p>
+<p>A 640x480 picture with a 140x105 window showing three names of a
+vertical strip (12 names + a wrap entry). Up/Down scroll it in 35
+one-retrace steps while the arrow sprite shows its pressed frame. Enter
+loads the module and redraws the per-track art from an atlas (two
+layers, zero = transparent). Idle for 12.34 s (counter 1234 at 100 Hz)
+or key <code>1</code>: the eye blinks.</p>
+<p><img src="figures/eye_frames.png" alt="eye" /></p>
+<h2 id="3-the-info-screen-space--f1--backspace">3. The info screen
+(Space / F1 / Backspace)</h2>
+<p><img src="figures/info_effects.png" alt="info" /></p>
+<p>Mode 13h, 320x200. A 256x256 texture is read through a per-pixel
+displacement word plus sine tables, the phase being the frame counter;
+four variants are chosen by <code>counter/800</code> (reset at 3200). A
+mask copies fixed pixels, so the logo stays crisp. The palette is
+rewritten every frame.</p>
+<h2 id="4-the-hidden-happy-end-and-the-exit">4. The hidden happy end and
+the exit</h2>
+<p><img src="figures/happy_card.png" alt="happy" /> <img
+src="figures/exit_screen.png" alt="exit" /></p>
+<p>Running the EXE with the undocumented argument <code>ESA</code> or
+<code>fudGe</code> skips the menu, plays a 13th module over a 320x200
+card and prints the credits on exit (right picture, rendered with a
+stand-in VGA font). Esc / S in the menu just returns to DOS and prints
+nothing. In the web app <code>#track=13</code> plays the happy end; Esc
+shows the blank DOS screen.</p>
+<p>Exact vs approximated: see README.</p>
+</body>
+</html>
