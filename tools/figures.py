@@ -23,13 +23,13 @@ m=open(mem,'rb').read(0x300000)
 Image.frombytes('P',(320,200),m[0x22cd10:0x22cd10+64000]).convert('P').save(out+'/_t.png')
 h=Image.frombytes('P',(320,200),m[0x22cd10:0x22cd10+64000]); h.putpalette(rgb(m[0x27b07b:0x27b07b+768])); h.convert('RGB').resize((640,480),Image.NEAREST).save(out+'/happy_card.png'); os.remove(out+'/_t.png')
 ex=json.load(open('../web/assets/extra.json')) if os.path.exists('../web/assets/extra.json') else json.load(open('web/assets/extra.json'))
-t=Image.new('RGB',(640,400)); px=t.load()
+t=Image.new('RGB',(720,400)); px=t.load()
 for y,l in enumerate(ex['text'].split('\n')[:25]):
     for x,c in enumerate(l[:80]):
         g=ex['font'].get(c)
         if g:
             for r in range(16):
-                v=int(g[r*2:r*2+2],16)
-                for k in range(8):
-                    if v&(128>>k): px[x*8+k,y*16+r]=(170,170,170)
-t.resize((640,480),Image.NEAREST).save(out+'/exit_screen.png')
+                v=int(g[r*3:r*3+3],16)
+                for k in range(9):
+                    if v&(256>>k): px[x*9+k,y*16+r]=(170,170,170)
+t.resize((720,540),Image.NEAREST).save(out+'/exit_screen.png')   # 720x400 text mode shown at 4:3

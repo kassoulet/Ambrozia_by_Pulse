@@ -83,6 +83,37 @@ def menu_start():
     E.mu.hook_add(UC_HOOK_CODE,printf,begin=0x23c710,end=0x23c710)
     E.mu.hook_add(UC_HOOK_CODE,final,begin=0x101437,end=0x101437)
 E.mu.hook_add(UC_HOOK_CODE,intro_end,begin=0x101808,end=0x101808)
+# ---- ESA mode (env ARGS="ESA" or "fudGe": the hidden command-line path 0x101254, normally unreachable; the tail goes to PSP:80h, see emucore) ----
+# Runs to the end of the path (0x101437 = exit call after the credits printf), grabbing the card (mode 13h, 0xa0000 + DAC) the moment 0x27b37b returns (0x1012e2), the file the path writes (c:\xff.xff) and every string printed (printf 0x23c710) = what lands in text mode 3.
+if os.environ.get('ARGS') is not None and MENU is None:
+    ESAOUT=os.environ.get('ESAOUT','/tmp/esa'); os.makedirs(ESAOUT,exist_ok=True); pr=[]; E.keybytes+=[0x20]*4   # extra keys for the card's wait-for-key
+    def card(*a):
+        fb=bytes(E.mu.mem_read(0xa0000,64000)); np.savez_compressed(ESAOUT+'/card.npz',idx=np.frombuffer(fb,np.uint8).reshape(200,320),pal=PAL)
+        print('CARD crc',zlib.crc32(PAL.tobytes(),zlib.crc32(fb)),'palette-crc',zlib.crc32(PAL.tobytes()),flush=True)
+    tmark=[0]; E.mu.hook_add(UC_HOOK_CODE,lambda *a:tmark.__setitem__(0,len(E.stdout_cap)),begin=0x10134a,end=0x10134a)   # the mode-3 set (clears the screen): what is written after it is the visible text
+    def text_mode(b):   # minimal BIOS/DOS CON in 80x25 text mode: CR, LF, BS, BEL, scroll; cp437 cells
+        g=[[' ']*80 for _ in range(25)]; r=c=0
+        for ch in b.decode('cp437'):
+            if ch=='\r': c=0
+            elif ch=='\n': r+=1
+            elif ch=='\x08': c=max(0,c-1)
+            elif ch=='\x07': pass
+            else:
+                g[r][c]=ch; c+=1
+                if c==80: c=0; r+=1
+            if r==25: g.pop(0); g.append([' ']*80); r=24
+        return [''.join(x) for x in g]
+    mark=[0]; E.mu.hook_add(UC_HOOK_CODE,lambda *a:(mark.__setitem__(0,len(E.stdout_cap)),pr.clear()),begin=0x101254,end=0x101254)   # strings printed before the path (VESA check, 'Depacking.') are not credits
+    def pf(*a): p=E.u32(E.ireg('ESP')+4); pr.append(bytes(E.mu.mem_read(p,512)).split(b'\0')[0])
+    def done(*a):
+        open(ESAOUT+'/printf.bin','wb').write(b''.join(pr)); tm=text_mode(b''.join(E.stdout_cap[tmark[0]:])); open(ESAOUT+'/text80x25.txt','w',encoding='utf-8').write('\n'.join(r.rstrip() for r in tm)+'\n'); open(ESAOUT+'/text80x25.bin','wb').write(''.join(tm).encode('cp437'))
+        print('text screen: %d bytes via DOS write after mode 3, last used row %d'%(len(b''.join(E.stdout_cap[tmark[0]:])),max([i for i,r in enumerate(tm) if r.strip()]+[0])),flush=True); print('printf calls',len(pr),'written files',{k:len(v) for k,v in E.written.items()},flush=True)
+        for k,v in E.written.items(): open(ESAOUT+'/tempfile.bin','wb').write(v)
+        E.mu.emu_stop()
+    E.mu.hook_add(UC_HOOK_CODE,card,begin=0x1012e2,end=0x1012e2)
+    E.mu.hook_add(UC_HOOK_CODE,pf,begin=0x23c710,end=0x23c710)
+    E.mu.hook_add(UC_HOOK_CODE,done,begin=0x101437,end=0x101437)
+    E.mu.hook_add(UC_HOOK_CODE,lambda *a:print('module OPEN/play 0x23d090 name',E.cstr(E.u32(E.ireg('ESP')+4)),flush=True),begin=0x23d090,end=0x23d090)
 E.run(0x242330)
 if MENU is not None and os.environ.get('EXITCAP'): open(os.environ['EXITCAP'],'wb').write(b''.join(globals().get('CAPLOG',[]))); print('exit path printed %d strings'%len(globals().get('CAPLOG',[])))
 if RAW: json.dump(crcs,open(RAW+'/crc.json','w'))

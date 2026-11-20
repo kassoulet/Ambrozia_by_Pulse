@@ -15,22 +15,22 @@ let mode='intro',menu=null,mU=0,ctrack=-1,lastTrack=-1,lastLoad=0,lastWall=perfo
 let playing=false,tBase=0,wall0=0,cp=null,ac=null,buf=null,ended=false,seekAt=-1,started=false,muted=false,vol=1,drag=false;
 const now=()=>performance.now()/1000,cur=()=>playing?Math.min(dur,tBase+(now()-wall0)):tBase;
 const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
-// ---- display: 6-bit VGA DAC -> 8 bit like the harness ((v<<2)|(v>>4)); 320x200 (mode 13h) and 640x400 (text) are stretched to the 4:3 canvas
+// ---- display: 6-bit VGA DAC -> 8 bit like the harness ((v<<2)|(v>>4)); 320x200 (mode 13h) and 720x400 (text) are stretched to the 4:3 canvas
 function paint(pix,dac,w,h){const P=new Uint32Array(256);
   for(let i=0;i<256;i++){const c=j=>{const v=dac[i*3+j]&63;return(v<<2)|(v>>4);};P[i]=0xff000000|(c(2)<<16)|(c(1)<<8)|c(0);}
   if(w===W&&h===H)for(let i=0;i<W*H;i++)o32[i]=P[pix[i]];
   else for(let y=0;y<H;y++){const r=Math.floor(y*h/H)*w,s=W/w;for(let x=0;x<W;x++)o32[y*W+x]=P[pix[r+Math.floor(x/s)]];}
   ctx.putImageData(img,0,0);}
-// exit credits: the original's printf text in VGA text mode 3 (80x25, 8x16 glyphs, grey on black)
-function textScreen(){const f=a.ex.font,pix=new Uint8Array(640*400),dac=new Uint8Array(768);dac.set([42,42,42],3);
-  a.ex.text.split('\n').forEach((l,y)=>{if(y>24)return;[...l].forEach((ch,x)=>{const g=f[ch];if(!g||x>79)return;for(let r=0;r<16;r++){const b=parseInt(g.substr(r*2,2),16);for(let c=0;c<8;c++)if(b&(128>>c))pix[(y*16+r)*640+x*8+c]=1;}});});
-  return[pix,dac,640,400];}
+// exit credits: the original's printf text in VGA text mode 3 (80x25, 9x16 cells = 720x400, grey on black)
+function textScreen(){const f=a.ex.font,pix=new Uint8Array(720*400),dac=new Uint8Array(768);dac.set([42,42,42],3);   // 9x16 cells: glyph rows are 3 hex digits = 9 bits
+  a.ex.text.split('\n').forEach((l,y)=>{if(y>24)return;[...l].forEach((ch,x)=>{const g=f[ch];if(!g||x>79)return;for(let r=0;r<16;r++){const b=parseInt(g.substr(r*3,3),16);for(let c=0;c<9;c++)if(b&(256>>c))pix[(y*16+r)*720+x*9+c]=1;}});});
+  return[pix,dac,720,400];}
 // ---- modes
 function setHint(t){$('hint').hidden=!t;$('hint').textContent=t||'';}
 function enterApp(){d.renderTo(d.last);menu=new Menu(a,d.scr,d.dac,d.counter,onEnter,onQuit);mU=0;mode='app';lastK=-2;setHint('');ui();}
 // Esc / S: main stops the module, restores text mode 3 and returns: a cleared text screen (the DOS prompt), NO credits.  The credits are only printed by the hidden-module path (0x101254), after its end card.
 function exitScreen(credits){mode='exit';menu=null;if(cp&&playing){cp.stop();playing=false;ended=true;}
-  paint(...(credits?textScreen():[new Uint8Array(640*400),new Uint8Array(768),640,400]));
+  paint(...(credits?textScreen():[new Uint8Array(720*400),new Uint8Array(768),720,400]));
   setHint(credits?'The credits the original prints after the hidden module. Any key or click: back to the music disk':'Back at the DOS prompt (Esc / S quit the original). Any key or click: start again');ui();}
 const onQuit=()=>exitScreen(false);
 function restart(){enterApp();menu.select(lastIdx);ctrack=-2;history.replaceState(null,'',location.pathname);ui();}

@@ -23,6 +23,8 @@ def getbase(idx):
 LDTN=512
 for i in range(LDTN): setdesc(i,0,0)
 PSP=0xff00
+_a=os.environ.get('ARGS')       # command tail of the program (PSP:80h = length, text, CR); Watcom cstart builds argv from it
+if _a is not None: mu.mem_write(PSP+0x80,bytes([len(_a)+1])+b' '+_a.encode()+b'\r')
 setdesc(4,PSP,0xff)             # selector 0x24 = PSP (Watcom cstart: mov ax,24h)
 mu.reg_write(UC_X86_REG_LDTR,(0x30,LDT,LDTN*8-1,0x82))
 mu.reg_write(UC_X86_REG_CR0,mu.reg_read(UC_X86_REG_CR0)|1)
@@ -42,8 +44,9 @@ def cstr(a):
 def u32(a): return struct.unpack('<I',bytes(mu.mem_read(a,4)))[0]
 def wr32(a,v): mu.mem_write(a,struct.pack('<I',v&0xffffffff))
 # ---- host files ----
-files={}; nextfd=[5]
+files={}; nextfd=[5]; written={}; vfs={}; stdout_cap=[]   # written: name -> bytes of files the program created; stdout_cap: DOS handle 1/2 writes
 def hostfile(name):
+    if name in vfs: return vfs[name]
     n=os.path.basename(name.replace('\\','/')).lower()
     if n=='con': return b''
     for f in os.listdir(GAME):
@@ -151,8 +154,12 @@ def intr(uc,no,_):
             if f is None: mu.reg_write(UC_X86_REG_EAX,2); setcf(1); return
             fd=nextfd[0]; nextfd[0]+=1; files[fd]=[f,0]; mu.reg_write(UC_X86_REG_EAX,fd); setcf(0); return
         if ah==0x3c:
-            fd=nextfd[0]; nextfd[0]+=1; files[fd]=[b'',0]; mu.reg_write(UC_X86_REG_EAX,fd); setcf(0); return
-        if ah==0x3e: files.pop(ireg('EBX'),None); setcf(0); return
+            n=cstr(ireg('EDX')); fd=nextfd[0]; nextfd[0]+=1; files[fd]=[b'',0,n]; print('CREATE',repr(n)); mu.reg_write(UC_X86_REG_EAX,fd); setcf(0); return
+        if ah==0x41: n=cstr(ireg('EDX')); print('DELETE',repr(n)); vfs.pop(n,None); setcf(0); return
+        if ah==0x3e:
+            f=files.pop(ireg('EBX'),None)
+            if f and len(f)>2: written[f[2]]=vfs[f[2]]=f[0]   # file created by the program (never touches the host disk)
+            setcf(0); return
         if ah==0x3f:
             f=files.get(ireg('EBX'));
             if f is None: wax(6); setcf(1); return
@@ -164,7 +171,11 @@ def intr(uc,no,_):
             f[1]=o if al==0 else f[1]+o if al==1 else len(f[0])+o
             mu.reg_write(UC_X86_REG_EAX,f[1]&0xffff); mu.reg_write(UC_X86_REG_EDX,f[1]>>16); setcf(0); return
         if ah==0x40:
-            n=ireg('ECX'); b=bytes(mu.mem_read(ireg('EDX'),n)); sys.stdout.write('[write %d] '%ireg('EBX')+b.decode('latin1')+'\n'); w('EAX',n); setcf(0); return
+            n=ireg('ECX'); b=bytes(mu.mem_read(ireg('EDX'),n))
+            f=files.get(ireg('EBX'))
+            if f is not None and len(f)>2: f[0]+=b; w('EAX',n); setcf(0); return
+            if ireg('EBX') in (1,2): stdout_cap.append(b)
+            sys.stdout.write('[write %d] '%ireg('EBX')+b.decode('latin1')+'\n'); w('EAX',n); setcf(0); return
         if ah==0x4c: print('EXIT',al); uc.emu_stop(); return
         if ah==0x09: print('PRINT',cstr(ireg('EDX')).split('$')[0]); return
     if no==0x10:

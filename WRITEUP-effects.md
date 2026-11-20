@@ -20,6 +20,6 @@ Mode 13h, 320x200. A 256x256 texture is read through a per-pixel displacement wo
 ## 4. The hidden happy end and the exit
 ![happy](figures/happy_card.png) ![exit](figures/exit_screen.png)
 
-Running the EXE with the undocumented argument `ESA` or `fudGe` skips the menu, plays a 13th module over a 320x200 card and prints the credits on exit (right picture, rendered with a stand-in VGA font). Esc / S in the menu just returns to DOS and prints nothing. In the web app `#track=13` plays the happy end; Esc shows the blank DOS screen.
+Running the EXE with the undocumented argument `ESA` or `fudGe` skips the menu, plays a 13th module over a 320x200 card and prints the credits on exit (right picture: 9x16 cells with the IBM VGA ROM font table; the cell grid is what the emulated original prints). Esc / S in the menu just returns to DOS and prints nothing. In the web app `#track=13` plays the happy end; Esc shows the blank DOS screen.
 
-Exact vs approximated: see README.
+Checked by running the original's own `ESA` path in the Unicorn harness: the temp file it writes is identical to the happy-end module, the card (pixels and palette) matches the web assets, and the printed credits give the same 80x25 text screen. Exact vs approximated: see README.
