@@ -1,2 +1,10 @@
 __pycache__/
 *.pyc
+# original release files (kept untouched next to the port, not published)
+/-U-ACE-V-.GG
+/*.NFO
+/*.EXE
+/*.XM
+/*.COM
+/FILE_ID.DIZ
+/pls_amb.frm
