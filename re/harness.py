@@ -1,5 +1,5 @@
 """harness.py - boot the ORIGINAL AMBROZIA.EXE (via emucore) to its main loop with a virtual clock and grab real 640x480x256 frames.
- usage: python3 harness.py MODULE FRAMES OUTDIR [step]      e.g. harness.py mystyles 600 /tmp/g 30   (writes PNG every `step` frames + palette)
+ usage: python3 harness.py MODULE FRAMES OUTDIR [step]      e.g. harness.py mystyles 600 ~/tmp/claude/g 30   (writes PNG every `step` frames + palette)
 Virtual time: one main-loop iteration (hook at 0x101505, the kbhit poll) = one tick of the demo's frame counter = 1/HZ s (HZ=100: MIDASsetTimerCallbacks(100000 mHz, displayRate=0), was assumed 60 = retrace in the first version); the MIDAS vsync callback 0x101010 (inc [0x253a94],
 the fade counter) is applied once per frame and MIDASgetPlayStatus (0x23f060) is replaced by a lookup in re/xm_times/<module>.json (sound device 'No Sound').
 Env: HZ (default 100), RAW=dir [RAWSTEP=n] -> every n-th frame as f%05d.npz (index buffer + palette) and m%05d.bin (RAM 0x250000-0x3a0000), crc.json (crc32 of every frame), FIRE lines = script record init calls; AMB_MEM=unpacked image.
@@ -86,7 +86,7 @@ E.mu.hook_add(UC_HOOK_CODE,intro_end,begin=0x101808,end=0x101808)
 # ---- ESA mode (env ARGS="ESA" or "fudGe": the hidden command-line path 0x101254, normally unreachable; the tail goes to PSP:80h, see emucore) ----
 # Runs to the end of the path (0x101437 = exit call after the credits printf), grabbing the card (mode 13h, 0xa0000 + DAC) the moment 0x27b37b returns (0x1012e2), the file the path writes (c:\xff.xff) and every string printed (printf 0x23c710) = what lands in text mode 3.
 if os.environ.get('ARGS') is not None and MENU is None:
-    ESAOUT=os.environ.get('ESAOUT','/tmp/esa'); os.makedirs(ESAOUT,exist_ok=True); pr=[]; E.keybytes+=[0x20]*4   # extra keys for the card's wait-for-key
+    ESAOUT=os.environ.get('ESAOUT',os.path.expanduser('~/tmp/claude/esa')); os.makedirs(ESAOUT,exist_ok=True); pr=[]; E.keybytes+=[0x20]*4   # extra keys for the card's wait-for-key
     def card(*a):
         fb=bytes(E.mu.mem_read(0xa0000,64000)); np.savez_compressed(ESAOUT+'/card.npz',idx=np.frombuffer(fb,np.uint8).reshape(200,320),pal=PAL)
         print('CARD crc',zlib.crc32(PAL.tobytes(),zlib.crc32(fb)),'palette-crc',zlib.crc32(PAL.tobytes()),flush=True)
