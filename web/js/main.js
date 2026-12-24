@@ -79,13 +79,15 @@ cvs.addEventListener('click',e=>{if(!started)return;if(leaveSpecial())return;if(
   if(x>=461&&x<497&&y>=359&&y<407)tap(0x48);else if(x>=461&&x<497&&y>=407&&y<455)tap(0x50);
   else if(x>=498&&y>=372&&y<477)go((menu.idx+Math.floor((y-372)/35))%12);});
 // ---- audio
+// reading outputLatency can freeze the page for good in Firefox, so it is not read there; the picture is then early by that (unmeasured) delay
+const FIREFOX=/firefox/i.test(navigator.userAgent),latency=()=>(!FIREFOX&&ac.outputLatency||0)+(ac.baseLatency||0);
 async function initAudio(){
   const {ChiptuneJsPlayer}=await import('../vendor/chiptune3.js');
   ac=new AudioContext();cp=new ChiptuneJsPlayer({context:ac,repeatCount:0,interpolationFilter:8});
   cp.gain.connect(ac.destination);
   await new Promise(r=>cp.onInitialized(r));
   // keep visuals locked to the module clock (worklet pos minus output latency); ignore stale messages right after a seek
-  cp.onProgress(m=>{if(!playing||now()-seekAt<0.15)return;const p=m.pos-((ac.outputLatency||0)+(ac.baseLatency||0));if(Math.abs(p-cur())>0.05){tBase=Math.max(0,p);wall0=now();}});
+  cp.onProgress(m=>{if(!playing||now()-seekAt<0.15)return;const p=m.pos-latency();if(Math.abs(p-cur())>0.05){tBase=Math.max(0,p);wall0=now();}});
   cp.onEnded(()=>{playing=false;ended=true;tBase=dur;ui();if($('auto').checked&&mode==='app'&&ctrack!==HAPPY)go(((ctrack<0?9:ctrack)+1)%12);});   // the original never advances by itself (MIDASplayModule(loop=0)); this is an option
   cp.onMetadata(m=>{if(m.dur){dur=m.dur;sk.max=Math.round(dur*10);}});
   buf=await (await get('music/mystyles.xm')).arrayBuffer();
