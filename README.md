@@ -1,5 +1,16 @@
 # AMBROZIA (Pulse, April 1997, music disk) - JavaScript port of the intro + reverse engineering
 
+<!-- screenshots -->
+<p align="center">
+<a href="https://kassoulet.github.io/Ambrozia_by_Pulse/"><img src="figures/screenshots/1.webp" width="24%" alt="Screenshot 1"></a>
+<a href="https://kassoulet.github.io/Ambrozia_by_Pulse/"><img src="figures/screenshots/2.webp" width="24%" alt="Screenshot 2"></a>
+<a href="https://kassoulet.github.io/Ambrozia_by_Pulse/"><img src="figures/screenshots/3.webp" width="24%" alt="Screenshot 3"></a>
+<a href="https://kassoulet.github.io/Ambrozia_by_Pulse/"><img src="figures/screenshots/4.webp" width="24%" alt="Screenshot 4"></a>
+</p>
+
+Pictures of the web port. [Play it in the browser](https://kassoulet.github.io/Ambrozia_by_Pulse/).
+<!-- /screenshots -->
+
 ## Run
 ```
 cd web && python3 -m http.server 8000      # http://localhost:8000/  (no build; sound starts with the first click)
