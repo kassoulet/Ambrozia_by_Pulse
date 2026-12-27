@@ -61,6 +61,23 @@ See `re/NOTES.md` (LDT placement, Watcom sbrk / INT 21h 4Ah, MIDAS config menu k
 ## Write-ups
 `WRITEUP-effects.md` (screens and effects, with `figures/`), `WRITEUP-asm.md` (best routines).
 
+## Music and picture
+
+libopenmpt goes to the next row when it is sent to a time, so after a jump the music was ahead of the picture by up to a row, and the player only corrected more than 50 ms. Now the picture's time comes from the audio clock without its steps (`web/js/playclock.js`), and the module starts at the picture's time to the sample (`setPosAt`, added to `web/vendor/chiptune3.worklet.js`).
+
+| music minus picture, ms (Firefox, 48 kHz, 2026-12-27) | before | now |
+|---|---|---|
+| played from the start | +33.9 | +2.3 |
+| after 9 jumps | -5.4 to +42.4 | +1.1 to +2.7 |
+| after a pause | +40.5 | +2.7 |
+| after 20 s of playing | +0.6 | +2.6 |
+
+Measured with `node tools/musictest.mjs` (headless, muted): the samples the player really puts out are recorded in the page, found again in an uninterrupted rendering of the module, and compared with the picture's time at every refresh; one run each. It fails on the old player (`WEB=DIR` serves another copy). The pictures at the 9 jump times are the same as before (`--pictures`). Not checked: the delay of the sound card and the screen, 44.1 kHz, Chrome, the sound by ear.
+
+Measured in the intro; for track 4 (`TRACK=4 node tools/musictest.mjs --short`, the position in the bar, two runs) now +2.0 and +2.4 from the start, +1.8 to +4.2 after 9 jumps, +6.9 and +4.8 after a pause; the other tracks were not measured. Two faults went with the old clock: Play after a track's end did not start it again, and the automatic next track skipped some (from track 5 to 11). In a browser other than Firefox the picture still waits for the output delay the browser reports, as before; that path was not run. `tools/uitest.mjs` needs Chrome and was not run.
+
+New pictures per second in Firefox at 60 refreshes per second: 1.5 (the intro stands still most of the time) before, 1.6 now.
+
 ## Write-ups on the site
 
 `../tools/mkwriteups.sh . web` regenerates `web/writeups/` from `WRITEUP-*.md`.

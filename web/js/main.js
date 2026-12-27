@@ -3,6 +3,7 @@
 // Seek = module position (the intro frame is a pure function of it); in the menu the screen is live state, so seek bar / pause only act on the music.
 import {Amb,HZ,W,H} from './demo.js';
 import {Menu} from './menu.js';
+import {PlayClock} from './playclock.js';
 const $=id=>document.getElementById(id);
 const get=async n=>{const r=await fetch('assets/'+n);if(!r.ok)throw new Error(n);return r;};
 const gz=async n=>new Uint8Array(await new Response((await get(n+'.bin.gz')).body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
@@ -12,8 +13,14 @@ for(const n of['logo','picb','pic','mask1','mask2','cover','track','ovl','menu',
 const NAMES=a.ex.names,HAPPY=12,d=new Amb(a),introEnd=d.last/HZ;window.demo=d;
 const cvs=$('c'),ctx=cvs.getContext('2d'),img=ctx.createImageData(W,H),sk=$('seek'),o32=new Uint32Array(img.data.buffer);
 let mode='intro',menu=null,mU=0,ctrack=-1,lastTrack=-1,lastLoad=0,lastWall=performance.now()/1000,dur=a.xm.length,lastK=-2,loadId=0,lastIdx=9;   // ctrack: -1 = the intro's mystyles, 0..11, 12 = happy end
-let playing=false,tBase=0,wall0=0,cp=null,ac=null,buf=null,ended=false,seekAt=-1,started=false,muted=false,vol=1,drag=false;
-const now=()=>performance.now()/1000,cur=()=>playing?Math.min(dur,tBase+(now()-wall0)):tBase;
+let playing=false,cp=null,ac=null,buf=null,ended=false,started=false,opened=false,muted=false,vol=1,drag=false;
+const now=()=>performance.now()/1000;
+// The clock is tied to the audio clock, and the module is put where the picture is, to the sample. It says which time the module player is at; what is heard is `latency` behind it,
+// and so is the picture, which waits for that moment at a start or a jump (drawn: it never steps back).
+// reading outputLatency can freeze the page for good in Firefox, so it is not read there; the picture is then early by that (unmeasured) delay
+const FIREFOX=/firefox/i.test(navigator.userAgent),latency=()=>FIREFOX||!ac?0:(ac.outputLatency||0)+(ac.baseLatency||0);
+const clock=new PlayClock();let drawn=0;
+const cur=()=>{const t=clock.read();return Math.min(dur,clock.playing?drawn=Math.max(drawn,t-latency()):t);};
 const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
 // ---- display: 6-bit VGA DAC -> 8 bit like the harness ((v<<2)|(v>>4)); 320x200 (mode 13h) and 720x400 (text) are stretched to the 4:3 canvas
 function paint(pix,dac,w,h){const P=new Uint32Array(256);
@@ -29,15 +36,19 @@ function textScreen(){const f=a.ex.font,pix=new Uint8Array(720*400),dac=new Uint
 function setHint(t){$('hint').hidden=!t;$('hint').textContent=t||'';}
 function enterApp(){d.renderTo(d.last);menu=new Menu(a,d.scr,d.dac,d.counter,onEnter,onQuit);mU=0;mode='app';lastK=-2;setHint('');ui();}
 // Esc / S: main stops the module, restores text mode 3 and returns: a cleared text screen (the DOS prompt), NO credits.  The credits are only printed by the hidden-module path (0x101254), after its end card.
-function exitScreen(credits){mode='exit';menu=null;if(cp&&playing){cp.stop();playing=false;ended=true;}
+function exitScreen(credits){mode='exit';menu=null;if(cp&&playing){halt(cur());cp.stop();ended=true;}
   paint(...(credits?textScreen():[new Uint8Array(720*400),new Uint8Array(768),720,400]));
   setHint(credits?'The credits the original prints after the hidden module. Any key or click: back to the music disk':'Back at the DOS prompt (Esc / S quit the original). Any key or click: start again');ui();}
 const onQuit=()=>exitScreen(false);
 function restart(){enterApp();menu.select(lastIdx);ctrack=-2;history.replaceState(null,'',location.pathname);ui();}
 function showHappy(){menu=null;mode='happy';loadTrack(HAPPY);paint(a.happy.subarray(0,64000),a.happy.subarray(64000),320,200);setHint('Hidden module "happy end" (original: ESA / fudGe on the command line). Any key = credits and exit, like the original');ui();}
-async function loadTrack(i){if(!cp)return;const id=++loadId;ctrack=i;if(i<HAPPY)lastIdx=i;
+// play a module from a time on
+function playModule(b,at=0){clock.stop();buf=b;ended=false;lastK=-2;cp.play(b);cp.pause();clock.seek(at);begin();}
+function begin(){playing=true;drawn=clock.read();clock.start();}
+function halt(t){playing=false;clock.stop();clock.seek(t);}
+async function loadTrack(i){if(!cp||!opened)return;const id=++loadId;ctrack=i;if(i<HAPPY)lastIdx=i;
   const b=await (await get('music/'+(i===HAPPY?'happy-end.xm':NAMES[i]))).arrayBuffer();if(id!==loadId)return;
-  buf=b;ended=false;tBase=0;wall0=now();lastK=-2;cp.play(b);playing=true;if(vol!==1||muted)cp.setVol(muted?0:vol);
+  playModule(b);if(vol!==1||muted)cp.setVol(muted?0:vol);
   history.replaceState(null,'','#track='+(i+1));ui();}
 // Enter in the menu: the original stops the module and loads/plays the selected one (held key = repeated, so ignore reloads of the same track within 1 s)
 function onEnter(i){if(!cp||(i===lastTrack&&now()-lastLoad<1))return;lastTrack=i;lastLoad=now();loadTrack(i);}
@@ -45,7 +56,7 @@ function go(i){if(!started)return;i=((i%13)+13)%13;if(i===HAPPY){showHappy();ret
 const step=dl=>{if(!started)return;go((lastIdx+dl+12)%12);};
 function skipIntro(){if(!started||mode!=='intro')return;seek(introEnd);}
 async function replayIntro(){if(!started)return;const id=++loadId;ctrack=-1;mode='intro';menu=null;setHint('');history.replaceState(null,'',location.pathname);
-  buf=await (await get('music/mystyles.xm')).arrayBuffer();if(id!==loadId)return;dur=a.xm.length;ended=false;tBase=0;wall0=now();lastK=-2;cp.play(buf);playing=true;ui();draw(0);}
+  if(!cp||!opened)return;const b=await (await get('music/mystyles.xm')).arrayBuffer();if(id!==loadId)return;dur=a.xm.length;playModule(b);ui();draw(0);}
 // ---- keyboard / mouse
 const KEYS={ArrowUp:0x48,ArrowDown:0x50,Enter:0x1c,F1:0x3b,Backspace:0x0e,' ':0x39,'1':2};
 const tap=(sc,hold=4)=>{if(!menu)return;const u=Math.floor(mU);menu.key(sc,u);menu.key(sc|0x80,u+hold);};   // hold > 3 U: exactly one poll sees it; Esc needs > 5 U (one retrace)
@@ -79,30 +90,27 @@ cvs.addEventListener('click',e=>{if(!started)return;if(leaveSpecial())return;if(
   if(x>=461&&x<497&&y>=359&&y<407)tap(0x48);else if(x>=461&&x<497&&y>=407&&y<455)tap(0x50);
   else if(x>=498&&y>=372&&y<477)go((menu.idx+Math.floor((y-372)/35))%12);});
 // ---- audio
-// reading outputLatency can freeze the page for good in Firefox, so it is not read there; the picture is then early by that (unmeasured) delay
-const FIREFOX=/firefox/i.test(navigator.userAgent),latency=()=>(!FIREFOX&&ac.outputLatency||0)+(ac.baseLatency||0);
 async function initAudio(){
   const {ChiptuneJsPlayer}=await import('../vendor/chiptune3.js');
   ac=new AudioContext();cp=new ChiptuneJsPlayer({context:ac,repeatCount:0,interpolationFilter:8});
   cp.gain.connect(ac.destination);
   await new Promise(r=>cp.onInitialized(r));
-  // keep visuals locked to the module clock (worklet pos minus output latency); ignore stale messages right after a seek
-  cp.onProgress(m=>{if(!playing||now()-seekAt<0.15)return;const p=m.pos-latency();if(Math.abs(p-cur())>0.05){tBase=Math.max(0,p);wall0=now();}});
-  cp.onEnded(()=>{playing=false;ended=true;tBase=dur;ui();if($('auto').checked&&mode==='app'&&ctrack!==HAPPY)go(((ctrack<0?9:ctrack)+1)%12);});   // the original never advances by itself (MIDASplayModule(loop=0)); this is an option
+  cp.onEnded(()=>{if(!playing)return;halt(dur);ended=true;ui();if($('auto').checked&&mode==='app'&&ctrack!==HAPPY)go(((ctrack<0?9:ctrack)+1)%12);});   // the original never advances by itself (MIDASplayModule(loop=0)); this is an option
   cp.onMetadata(m=>{if(m.dur){dur=m.dur;sk.max=Math.round(dur*10);}});
   buf=await (await get('music/mystyles.xm')).arrayBuffer();
+  cp.play(buf);cp.pause();                                           // silent until clock.start()
+  clock.attach(ac,cp);await clock.wake();
 }
 async function start(choice){if(started)return;started=true;$('go').hidden=true;if($('remember').checked)ls.set('start',choice);
-  await initAudio().catch(e=>console.error(e));ctrack=-1;const t=location.hash.match(/track=(\d+)/);
+  await initAudio().catch(e=>{console.error(e);cp=null;});opened=true;ctrack=-1;const t=location.hash.match(/track=(\d+)/);
   if(choice==='skip'&&t&&+t[1]>=1&&+t[1]<=13){go(+t[1]-1);return;}
-  if(choice==='skip'){if(mode!=='app')enterApp();cp.play(buf);cp.setPos(introEnd);tBase=introEnd;}   // the original's menu starts when mystyles reaches 73.3 s, the music goes on
-  else{mode='intro';menu=null;lastK=-2;cp.play(buf);tBase=0;}
-  wall0=now();playing=true;ui();}
-function pause(){if(!playing)return;tBase=cur();playing=false;cp&&cp.pause();ui();}
-async function play(){if(!started)return;if(cp&&ended){ended=false;tBase=0;cp.play(buf);}else if(cp)cp.unpause();
-  if(tBase>=dur-0.05)seek(0);playing=true;wall0=now();ac&&ac.resume();ui();}
+  if(choice==='skip'){if(mode!=='app')enterApp();clock.seek(introEnd);}   // the original's menu starts when mystyles reaches 73.3 s, the music goes on
+  else{mode='intro';menu=null;lastK=-2;clock.seek(0);}
+  if(vol!==1||muted)cp&&cp.setVol(muted?0:vol);begin();ui();}
+function pause(){if(!playing)return;halt(cur());ui();}
+function play(){if(!opened)return;if(cp&&ended)playModule(buf);else{if(cur()>=dur-0.05)seek(0);begin();}ac&&ac.resume();ui();}
 const toggle=()=>playing?pause():play();
-function seek(t){t=Math.max(0,Math.min(dur-0.01,t));if(ended&&cp){ended=false;cp.play(buf);if(!playing)cp.pause();}tBase=t;wall0=now();seekAt=now();cp&&cp.setPos(t);
+function seek(t){t=Math.max(0,Math.min(dur-0.01,t));if(ended&&cp){ended=false;cp.play(buf);cp.pause();}drawn=t;clock.seek(t);
   if(ctrack===-1&&mode==='app'&&t<introEnd-0.005){mode='intro';menu=null;lastK=-2;}   // seeking the intro's mystyles back into the intro replays the script
   draw(t);}
 function setVol(v){vol=Math.max(0,Math.min(1,v));$('vol').value=Math.round(vol*100);if(muted&&vol>0)muted=false;cp&&cp.setVol(muted?0:vol);ui();}
@@ -139,5 +147,5 @@ for(let i=0;i<13;i++){const li=document.createElement('li'),b=document.createEle
  draw(0);
  const pb=pref==='intro'?$('gointro'):$('goskip');pb.classList.add('pri');if(pref==='intro')$('goskip').classList.remove('pri');
  $('gomsg').hidden=true;$('gob').hidden=false;pb.focus();ui();}
-window.demoReady=true;window.amb={go,start,step,seek,get mode(){return mode;},get menu(){return menu;},get ctrack(){return ctrack;},get playing(){return playing;}};
+window.demoReady=true;window.amb={go,start,step,seek,toggle,cur,get mode(){return mode;},get menu(){return menu;},get ctrack(){return ctrack;},get playing(){return playing;}};
 loop();

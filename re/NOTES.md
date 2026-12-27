@@ -75,3 +75,8 @@ Init/step routines (all draw straight into the LFB `[0x253a90]`; state is cumula
 
 ## Next
 1. Optional: the 35-step scroll for list clicks.
+
+## Music where the picture is (2026-12-27)
+- Before: module sent with set_position_seconds (lands on the next row), the player only corrected more than 50 ms. Old/new, music minus picture in ms: start +33.9 / +2.3, 9 jumps -5.4 to +42.4 / +1.1 to +2.7, after a pause +40.5 / +2.7, after 20 s +0.6 / +2.6 (`node tools/musictest.mjs`).
+- Now `web/js/playclock.js`: the audio clock smoothed (Firefox moves it in 10.7/21.3 ms steps; the first readings are averaged, a new context's clock is waited for), module placed by `setPosAt {pos, at}`, placed again if it is ever more than 30 ms off.
+- Measured in the intro; for track 4 (`TRACK=4 node tools/musictest.mjs --short`, the position in the bar, two runs) now +2.0 and +2.4 from the start, +1.8 to +4.2 after 9 jumps, +6.9 and +4.8 after a pause; the other tracks were not measured. Two faults went with the old clock: Play after a track's end did not start it again, and the automatic next track skipped some (from track 5 to 11). In a browser other than Firefox the picture still waits for the output delay the browser reports, as before; that path was not run. `tools/uitest.mjs` needs Chrome and was not run.
