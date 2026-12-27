@@ -87,6 +87,8 @@ Measured with `node tools/musictest.mjs` (headless, muted): the samples the play
 
 Measured in the intro; for track 4 (`TRACK=4 node tools/musictest.mjs --short`, the position in the bar, two runs) now +2.0 and +2.4 from the start, +1.8 to +4.2 after 9 jumps, +6.9 and +4.8 after a pause; the other tracks were not measured. Two faults went with the old clock: Play after a track's end did not start it again, and the automatic next track skipped some (from track 5 to 11). In a browser other than Firefox the picture still waits for the output delay the browser reports, as before; that path was not run. `tools/uitest.mjs` needs Chrome and was not run.
 
+**The intro's picture fell behind its music until 2026-12-27**, evenly, by up to 47 ms at 73 s. The row table has the exact tempo, libopenmpt rounds a tick down to whole samples. Now the picture's time is the module's divided by `SPEED` (`web/js/main.js`), and the AudioContext is made with 48 kHz, because the rounding depends on the rate. `node tools/rowtest.mjs` compares the 702 rows of the table with the page's libopenmpt: 0.59 ms at most. `tools/musictest.mjs --short` on this version: 1.5 to 3.9 ms after 9 jumps; the 20 s run and the picture fingerprints were not repeated.
+
 New pictures per second in Firefox at 60 refreshes per second: 1.5 (the intro stands still most of the time) before, 1.6 now.
 
 ## Write-ups on the site

@@ -82,3 +82,7 @@ Init/step routines (all draw straight into the LFB `[0x253a90]`; state is cumula
 - Measured in the intro; for track 4 (`TRACK=4 node tools/musictest.mjs --short`, the position in the bar, two runs) now +2.0 and +2.4 from the start, +1.8 to +4.2 after 9 jumps, +6.9 and +4.8 after a pause; the other tracks were not measured. Two faults went with the old clock: Play after a track's end did not start it again, and the automatic next track skipped some (from track 5 to 11). In a browser other than Firefox the picture still waits for the output delay the browser reports, as before; that path was not run. `tools/uitest.mjs` needs Chrome and was not run.
 
 x87 control word (audit of 2026-12-27): no effect on the pictures seen. In the first 15 s of the part 'mystyles' the only x87 instructions are the 12 of the start-up's FPU detection; the other parts were not run.
+
+## Row table against libopenmpt (2026-12-27)
+- `web/assets/xm_times.json` (own walker, 114 BPM exact; the harness uses the same walker) against a rendering of mystyles.xm: 702 of 702 rows in the same order, drift up to +47.3 ms (tick 1052 samples instead of 1052.63 at 48 kHz). Corrected in the player with one factor; test `tools/rowtest.mjs`.
+- `re/xmtime.py` does not play pattern loops (E6x): its tables for ambrozia (from order 118 row 57) and field-da (order 37 row 55) would have wrong rows. The player does not use them.

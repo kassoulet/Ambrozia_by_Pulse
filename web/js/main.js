@@ -10,7 +10,10 @@ const gz=async n=>new Uint8Array(await new Response((await get(n+'.bin.gz')).bod
 const ls={get:k=>{try{return localStorage.getItem('amb.'+k);}catch(e){return null;}},set:(k,v)=>{try{localStorage.setItem('amb.'+k,v);}catch(e){}}};
 const a={meta:await (await get('amb.json')).json(),xm:await (await get('xm_times.json')).json(),ex:await (await get('extra.json')).json()};
 for(const n of['logo','picb','pic','mask1','mask2','cover','track','ovl','menu','itab','happy'])a[n]=await gz(n);
-const NAMES=a.ex.names,HAPPY=12,d=new Amb(a),introEnd=d.last/HZ;window.demo=d;
+const NAMES=a.ex.names,HAPPY=12,d=new Amb(a);
+// The intro's row table has the exact tempo, 114 BPM; libopenmpt rounds a tick down to whole samples (1052 instead of 1052.63 at 48 kHz, the rate the AudioContext is made with), so it
+// plays SPEED seconds of the table in one second. All times here are the module's. (tools/rowtest.mjs)
+const RATE=48000,SPEED=Math.floor(RATE*2.5/114)/(RATE*2.5/114),introEnd=d.last/HZ*SPEED;window.demo=d;
 const cvs=$('c'),ctx=cvs.getContext('2d'),img=ctx.createImageData(W,H),sk=$('seek'),o32=new Uint32Array(img.data.buffer);
 let mode='intro',menu=null,mU=0,ctrack=-1,lastTrack=-1,lastLoad=0,lastWall=performance.now()/1000,dur=a.xm.length,lastK=-2,loadId=0,lastIdx=9;   // ctrack: -1 = the intro's mystyles, 0..11, 12 = happy end
 let playing=false,cp=null,ac=null,buf=null,ended=false,started=false,opened=false,muted=false,vol=1,drag=false;
@@ -92,7 +95,7 @@ cvs.addEventListener('click',e=>{if(!started)return;if(leaveSpecial())return;if(
 // ---- audio
 async function initAudio(){
   const {ChiptuneJsPlayer}=await import('../vendor/chiptune3.js');
-  ac=new AudioContext();cp=new ChiptuneJsPlayer({context:ac,repeatCount:0,interpolationFilter:8});
+  ac=new AudioContext({sampleRate:RATE});cp=new ChiptuneJsPlayer({context:ac,repeatCount:0,interpolationFilter:8});
   cp.gain.connect(ac.destination);
   await new Promise(r=>cp.onInitialized(r));
   cp.onEnded(()=>{if(!playing)return;halt(dur);ended=true;ui();if($('auto').checked&&mode==='app'&&ctrack!==HAPPY)go(((ctrack<0?9:ctrack)+1)%12);});   // the original never advances by itself (MIDASplayModule(loop=0)); this is an option
@@ -116,7 +119,7 @@ function seek(t){t=Math.max(0,Math.min(dur-0.01,t));if(ended&&cp){ended=false;cp
 function setVol(v){vol=Math.max(0,Math.min(1,v));$('vol').value=Math.round(vol*100);if(muted&&vol>0)muted=false;cp&&cp.setVol(muted?0:vol);ui();}
 // ---- frame
 function draw(t){
-  if(mode==='intro'){if(t>=introEnd)enterApp();else{const k=Math.floor(t*HZ+1e-6);if(k===lastK)return;lastK=k;d.renderTo(k).rgba(img.data);ctx.putImageData(img,0,0);return;}}
+  if(mode==='intro'){if(t>=introEnd)enterApp();else{const k=Math.floor(t/SPEED*HZ+1e-6);if(k===lastK)return;lastK=k;d.renderTo(k).rgba(img.data);ctx.putImageData(img,0,0);return;}}
   if(mode==='app'&&menu){const m=menu;m.run(Math.floor(mU));if(menu===m)paint(m.pix,m.dac,m.w,m.h);}}
 function ui(){$('pp').textContent=playing?'Pause':'Play';$('mute').textContent=muted||!vol?'Muted':'Vol';
   $('skip').hidden=mode!=='intro';$('replay').hidden=mode==='intro';
